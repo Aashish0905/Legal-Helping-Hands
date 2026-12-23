@@ -1883,7 +1883,167 @@ console.log(
 
 
 
+// function initTeamSection() {
+//     const track = document.querySelector(".team-track");
+//     const group = document.querySelector(".team-group");
+//     const slider = document.querySelector(".team-slider");
+//     const modal = document.querySelector("#teamModal");
+
+//     if (!track || !group || !slider || !modal) return;
+
+//     // Prevent duplicate initialization
+//     if (track.dataset.initialized === "true") return;
+//     track.dataset.initialized = "true";
+
+//     // INFINITE SLIDER DUPLICATE
+//     const duplicate = group.cloneNode(true);
+//     duplicate.setAttribute("aria-hidden", "true");
+
+//     duplicate.querySelectorAll("button, a").forEach(element => {
+//         element.setAttribute("tabindex", "-1");
+//     });
+
+//     track.appendChild(duplicate);
+
+//     // TEAM DETAILS POPUP
+//     const modalName = modal.querySelector("#teamModalName");
+//     const modalRole = modal.querySelector("#teamModalRole");
+//     const modalDetails = modal.querySelector("#teamModalDetails");
+
+//     function closeTeamModal() {
+//         modal.classList.remove("open");
+//         modal.setAttribute("aria-hidden", "true");
+//         document.body.classList.remove("modal-open");
+//     }
+
+//     track.addEventListener("click", function(event) {
+//         const button = event.target.closest(".team-view-btn");
+
+//         if (!button || button.closest(".team-group") !== group) return;
+
+//         if (!modalName || !modalRole || !modalDetails) return;
+
+//         modalName.textContent = button.dataset.name || "";
+//         modalRole.textContent = button.dataset.role || "";
+//         modalDetails.textContent = button.dataset.details || "";
+
+//         modal.classList.add("open");
+//         modal.setAttribute("aria-hidden", "false");
+//         document.body.classList.add("modal-open");
+//     });
+
+//     const closeButton = modal.querySelector(".team-modal-close");
+//     const overlay = modal.querySelector(".team-modal-overlay");
+
+//     if (closeButton) {
+//         closeButton.addEventListener("click", closeTeamModal);
+//     }
+
+//     if (overlay) {
+//         overlay.addEventListener("click", closeTeamModal);
+//     }
+
+//     document.addEventListener("keydown", function(event) {
+//         if (event.key === "Escape") {
+//             closeTeamModal();
+//         }
+//     });
+
+//     // MOUSE DRAG AND MOBILE SWIPE
+//     let isDragging = false;
+//     let startX = 0;
+//     let startTime = 0;
+//     let moved = false;
+//     let suppressClick = false;
+//     let animation = null;
+
+//     slider.addEventListener("pointerdown", function(event) {
+//         if (event.pointerType === "mouse" && event.button !== 0) return;
+
+//         animation = track.getAnimations().find(item =>
+//             item.effect && item.effect.getTiming().duration !== "auto"
+//         );
+
+//         if (!animation) return;
+
+//         isDragging = true;
+//         moved = false;
+//         startX = event.clientX;
+
+//         animation.pause();
+//         startTime = Number(animation.currentTime) || 0;
+
+//         slider.classList.add("is-dragging");
+
+//         try {
+//             slider.setPointerCapture(event.pointerId);
+//         } catch (error) {
+//             isDragging = false;
+//         }
+//     });
+
+//     slider.addEventListener("pointermove", function(event) {
+//         if (!isDragging || !animation) return;
+
+//         const distanceMoved = event.clientX - startX;
+
+//         if (Math.abs(distanceMoved) > 5) {
+//             moved = true;
+//         }
+
+//         const duration = Number(animation.effect.getTiming().duration);
+//         const totalDistance = group.getBoundingClientRect().width;
+
+//         if (!duration || !totalDistance) return;
+
+//         let newTime =
+//             startTime - (distanceMoved / totalDistance) * duration;
+
+//         newTime = ((newTime % duration) + duration) % duration;
+
+//         animation.currentTime = newTime;
+//     });
+
+//     function stopDragging() {
+//         if (!isDragging) return;
+
+//         isDragging = false;
+//         slider.classList.remove("is-dragging");
+
+//         if (moved) {
+//             suppressClick = true;
+//         }
+
+//         if (animation) {
+//             animation.play();
+//         }
+
+//         animation = null;
+
+//         setTimeout(() => {
+//             suppressClick = false;
+//         }, 250);
+//     }
+
+//     slider.addEventListener("pointerup", stopDragging);
+//     slider.addEventListener("pointercancel", stopDragging);
+//     slider.addEventListener("lostpointercapture", stopDragging);
+
+//     // PREVENT CLICK AFTER DRAG
+//     track.addEventListener("click", function(event) {
+//         if (suppressClick) {
+//             event.preventDefault();
+//             event.stopImmediatePropagation();
+//             suppressClick = false;
+//         }
+//     }, true);
+// }
+
+
+
+
 function initTeamSection() {
+
     const track = document.querySelector(".team-track");
     const group = document.querySelector(".team-group");
     const slider = document.querySelector(".team-slider");
@@ -1891,32 +2051,245 @@ function initTeamSection() {
 
     if (!track || !group || !slider || !modal) return;
 
-    // Prevent duplicate initialization
     if (track.dataset.initialized === "true") return;
     track.dataset.initialized = "true";
 
-    // INFINITE SLIDER DUPLICATE
-    const duplicate = group.cloneNode(true);
-    duplicate.setAttribute("aria-hidden", "true");
+    // =====================================
+    // INFINITE SLIDER SETUP
+    // =====================================
 
-    duplicate.querySelectorAll("button, a").forEach(element => {
-        element.setAttribute("tabindex", "-1");
+    const before = group.cloneNode(true);
+    const after = group.cloneNode(true);
+
+    before.classList.add("team-clone");
+    after.classList.add("team-clone");
+
+    [before, after].forEach(clone => {
+        clone.setAttribute("aria-hidden", "true");
+
+        clone.querySelectorAll("button, a").forEach(el => {
+            el.setAttribute("tabindex", "-1");
+        });
     });
 
-    track.appendChild(duplicate);
+    track.insertBefore(before, group);
+    track.appendChild(after);
 
-    // TEAM DETAILS POPUP
+    const cards = Array.from(group.querySelectorAll(".team-card"));
+
+    if (!cards.length) return;
+
+    const WAIT_TIME = 120000;
+
+    let currentIndex = 0;
+    let timer = null;
+    let isDragging = false;
+    let isPaused = false;
+    let startX = 0;
+    let startScroll = 0;
+    let moved = false;
+    let suppressClick = false;
+
+    let groupWidth = group.offsetWidth;
+
+    // Start at original group, not the first clone
+    slider.scrollLeft = groupWidth;
+
+    function cardPosition(index) {
+        return groupWidth + cards[index].offsetLeft;
+    }
+
+    function normalizePosition() {
+
+        groupWidth = group.offsetWidth;
+
+        if (slider.scrollLeft < groupWidth) {
+            slider.scrollLeft += groupWidth;
+        }
+
+        if (slider.scrollLeft >= groupWidth * 2) {
+            slider.scrollLeft -= groupWidth;
+        }
+    }
+
+    // =====================================
+    // AUTO SLIDE - 2 MINUTES
+    // =====================================
+
+    function scheduleNext() {
+
+        clearTimeout(timer);
+
+        if (isPaused || isDragging) return;
+
+        timer = setTimeout(function () {
+
+            currentIndex++;
+
+            if (currentIndex >= cards.length) {
+
+                // Move to duplicate first photo
+                slider.scrollTo({
+                    left: groupWidth * 2,
+                    behavior: "smooth"
+                });
+
+                setTimeout(function () {
+
+                    slider.scrollLeft = groupWidth;
+                    currentIndex = 0;
+
+                    scheduleNext();
+
+                }, 700);
+
+                return;
+            }
+
+            slider.scrollTo({
+                left: cardPosition(currentIndex),
+                behavior: "smooth"
+            });
+
+            scheduleNext();
+
+        }, WAIT_TIME);
+    }
+
+    // =====================================
+    // MOUSE DRAG + TOUCH SWIPE
+    // =====================================
+
+    slider.addEventListener("pointerdown", function (event) {
+
+        if (event.target.closest("button, a")) return;
+
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+
+        clearTimeout(timer);
+
+        isDragging = true;
+        moved = false;
+
+        startX = event.clientX;
+        startScroll = slider.scrollLeft;
+
+        slider.classList.add("is-dragging");
+
+        slider.setPointerCapture(event.pointerId);
+
+    });
+
+    slider.addEventListener("pointermove", function (event) {
+
+        if (!isDragging) return;
+
+        const distance = event.clientX - startX;
+
+        if (Math.abs(distance) > 5) {
+            moved = true;
+        }
+
+        slider.scrollLeft = startScroll - distance;
+
+    });
+
+    function finishDrag() {
+
+        if (!isDragging) return;
+
+        isDragging = false;
+
+        slider.classList.remove("is-dragging");
+
+        normalizePosition();
+
+        // Find nearest original photo
+        let nearestIndex = 0;
+        let minDistance = Infinity;
+
+        cards.forEach((card, index) => {
+
+            const distance = Math.abs(
+                slider.scrollLeft - cardPosition(index)
+            );
+
+            if (distance < minDistance) {
+                minDistance = distance;
+                nearestIndex = index;
+            }
+
+        });
+
+        currentIndex = nearestIndex;
+
+        if (moved) {
+            suppressClick = true;
+
+            setTimeout(() => {
+                suppressClick = false;
+            }, 300);
+        }
+
+        scheduleNext();
+    }
+
+    slider.addEventListener("pointerup", finishDrag);
+    slider.addEventListener("pointercancel", finishDrag);
+    slider.addEventListener("lostpointercapture", finishDrag);
+
+    // =====================================
+    // PAUSE ON MOUSE HOVER
+    // =====================================
+
+    slider.addEventListener("mouseenter", function () {
+
+        isPaused = true;
+        clearTimeout(timer);
+
+    });
+
+    slider.addEventListener("mouseleave", function () {
+
+        isPaused = false;
+
+        scheduleNext();
+
+    });
+
+    // =====================================
+    // PREVENT CLICK AFTER DRAG
+    // =====================================
+
+    track.addEventListener("click", function (event) {
+
+        if (suppressClick) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            suppressClick = false;
+        }
+
+    }, true);
+
+    // =====================================
+    // TEAM PROFILE POPUP
+    // =====================================
+
     const modalName = modal.querySelector("#teamModalName");
     const modalRole = modal.querySelector("#teamModalRole");
     const modalDetails = modal.querySelector("#teamModalDetails");
 
     function closeTeamModal() {
+
         modal.classList.remove("open");
         modal.setAttribute("aria-hidden", "true");
+
         document.body.classList.remove("modal-open");
+
     }
 
-    track.addEventListener("click", function(event) {
+    track.addEventListener("click", function (event) {
+
         const button = event.target.closest(".team-view-btn");
 
         if (!button || button.closest(".team-group") !== group) return;
@@ -1929,7 +2302,9 @@ function initTeamSection() {
 
         modal.classList.add("open");
         modal.setAttribute("aria-hidden", "false");
+
         document.body.classList.add("modal-open");
+
     });
 
     const closeButton = modal.querySelector(".team-modal-close");
@@ -1943,98 +2318,34 @@ function initTeamSection() {
         overlay.addEventListener("click", closeTeamModal);
     }
 
-    document.addEventListener("keydown", function(event) {
+    document.addEventListener("keydown", function (event) {
+
         if (event.key === "Escape") {
             closeTeamModal();
         }
+
     });
 
-    // MOUSE DRAG AND MOBILE SWIPE
-    let isDragging = false;
-    let startX = 0;
-    let startTime = 0;
-    let moved = false;
-    let suppressClick = false;
-    let animation = null;
+    // =====================================
+    // START SLIDER
+    // =====================================
 
-    slider.addEventListener("pointerdown", function(event) {
-        if (event.pointerType === "mouse" && event.button !== 0) return;
+    scheduleNext();
 
-        animation = track.getAnimations().find(item =>
-            item.effect && item.effect.getTiming().duration !== "auto"
-        );
-
-        if (!animation) return;
-
-        isDragging = true;
-        moved = false;
-        startX = event.clientX;
-
-        animation.pause();
-        startTime = Number(animation.currentTime) || 0;
-
-        slider.classList.add("is-dragging");
-
-        try {
-            slider.setPointerCapture(event.pointerId);
-        } catch (error) {
-            isDragging = false;
-        }
-    });
-
-    slider.addEventListener("pointermove", function(event) {
-        if (!isDragging || !animation) return;
-
-        const distanceMoved = event.clientX - startX;
-
-        if (Math.abs(distanceMoved) > 5) {
-            moved = true;
-        }
-
-        const duration = Number(animation.effect.getTiming().duration);
-        const totalDistance = group.getBoundingClientRect().width;
-
-        if (!duration || !totalDistance) return;
-
-        let newTime =
-            startTime - (distanceMoved / totalDistance) * duration;
-
-        newTime = ((newTime % duration) + duration) % duration;
-
-        animation.currentTime = newTime;
-    });
-
-    function stopDragging() {
-        if (!isDragging) return;
-
-        isDragging = false;
-        slider.classList.remove("is-dragging");
-
-        if (moved) {
-            suppressClick = true;
-        }
-
-        if (animation) {
-            animation.play();
-        }
-
-        animation = null;
-
-        setTimeout(() => {
-            suppressClick = false;
-        }, 250);
-    }
-
-    slider.addEventListener("pointerup", stopDragging);
-    slider.addEventListener("pointercancel", stopDragging);
-    slider.addEventListener("lostpointercapture", stopDragging);
-
-    // PREVENT CLICK AFTER DRAG
-    track.addEventListener("click", function(event) {
-        if (suppressClick) {
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            suppressClick = false;
-        }
-    }, true);
 }
+
+// INITIALIZE
+if (document.readyState === "loading") {
+
+    document.addEventListener("DOMContentLoaded", initTeamSection);
+
+} else {
+
+    initTeamSection();
+
+}
+
+
+
+
+
