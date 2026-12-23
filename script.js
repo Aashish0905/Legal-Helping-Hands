@@ -2079,7 +2079,7 @@ function initTeamSection() {
 
     if (!cards.length) return;
 
-    const WAIT_TIME = 120000;
+    const WAIT_TIME = 60000;
 
     let currentIndex = 0;
     let timer = null;
